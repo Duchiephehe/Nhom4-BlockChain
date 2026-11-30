@@ -1,15 +1,5 @@
 import { sha256, signData, verifySignature, addressFromPublicKey } from './crypto.js';
 
-/**
- * Module Transaction (Nhiệm vụ cốt lõi của Thành viên 3)
- * - Định nghĩa TxIn, TxOut, Transaction
- * - Tính toán TxId & dữ liệu cần ký
- * - Validate Transaction theo đúng 6 quy tắc của mô hình UTXO
- */
-
-/**
- * Tạo một Transaction Input (tham chiếu tới UTXO cũ chưa tiêu)
- */
 export function createTxIn({ txId, outputIndex, publicKey = '', signature = '' }) {
   return {
     txId,
@@ -19,9 +9,6 @@ export function createTxIn({ txId, outputIndex, publicKey = '', signature = '' }
   };
 }
 
-/**
- * Tạo một Transaction Output (tạo UTXO mới cho người nhận hoặc tiền thối)
- */
 export function createTxOut({ address, amount }) {
   return {
     address,
@@ -29,9 +16,6 @@ export function createTxOut({ address, amount }) {
   };
 }
 
-/**
- * Chuẩn hóa dữ liệu giao dịch để ký số (loại bỏ signature khỏi TxIn)
- */
 export function getSignablePayload(tx) {
   const sanitizedInputs = tx.inputs.map((inp) => ({
     txId: inp.txId,
@@ -47,9 +31,6 @@ export function getSignablePayload(tx) {
   });
 }
 
-/**
- * Tính mã định danh giao dịch (txId) bằng SHA-256
- */
 export async function calculateTxId(tx) {
   const payload = JSON.stringify({
     inputs: tx.inputs,
@@ -60,9 +41,6 @@ export async function calculateTxId(tx) {
   return sha256(payload);
 }
 
-/**
- * Tạo giao dịch mới (chưa ký)
- */
 export function buildTransaction({ inputs, outputs, isCoinbase = false }) {
   return {
     txId: '',
@@ -73,9 +51,6 @@ export function buildTransaction({ inputs, outputs, isCoinbase = false }) {
   };
 }
 
-/**
- * Ký toàn bộ TxIn của giao dịch bằng Private Key của người gửi và tính txId
- */
 export async function signTransaction(tx, privateKeyJwk) {
   const signable = getSignablePayload(tx);
   const signature = await signData(signable, privateKeyJwk);
@@ -93,17 +68,22 @@ export async function signTransaction(tx, privateKeyJwk) {
   return signedTx;
 }
 
-/**
- * Tạo khóa định danh cho một UTXO trong UTXO Pool
- */
+export function buildManualSelection(selectedUtxos, targetAmount) {
+  if (!Array.isArray(selectedUtxos) || selectedUtxos.length === 0) return null;
+  if (!Number.isFinite(targetAmount) || targetAmount <= 0) return null;
+  const totalSelected = selectedUtxos.reduce((sum, u) => sum + u.amount, 0);
+  if (totalSelected < targetAmount) return null;
+  return {
+    selected: selectedUtxos,
+    totalSelected,
+    change: totalSelected - targetAmount,
+  };
+}
+
 export function getUtxoKey(txId, outputIndex) {
   return `${txId}:${outputIndex}`;
 }
 
-/**
- * Kiểm tra tính hợp lệ của một Transaction (Validate Transaction)
- * Trả về { valid: boolean, steps: Array<{ rule, passed, detail }>, totalIn, totalOut, error }
- */
 export async function validateTransaction(tx, utxoPool) {
   const steps = [];
   const fail = (rule, detail) => {
@@ -115,7 +95,6 @@ export async function validateTransaction(tx, utxoPool) {
     return fail('Cấu trúc giao dịch', 'Giao dịch không tồn tại (null/undefined).');
   }
 
-  // Giao dịch Coinbase (khởi tạo token ban đầu) không có TxIn
   if (tx.isCoinbase) {
     const hasValidOutputs =
       Array.isArray(tx.outputs) &&
@@ -134,7 +113,6 @@ export async function validateTransaction(tx, utxoPool) {
     return { valid: true, steps, totalIn: 0, totalOut, error: null };
   }
 
-  // Quy tắc 1: Inputs và Outputs không được rỗng
   if (!Array.isArray(tx.inputs) || tx.inputs.length === 0) {
     return fail('1. Kiểm tra cấu trúc', 'Danh sách đầu vào (TxIn) không được rỗng.');
   }
@@ -147,7 +125,6 @@ export async function validateTransaction(tx, utxoPool) {
     detail: `Có ${tx.inputs.length} TxIn và ${tx.outputs.length} TxOut.`,
   });
 
-  // Quy tắc 2: Tất cả Output phải có amount > 0 và có address
   for (let i = 0; i < tx.outputs.length; i++) {
     const out = tx.outputs[i];
     if (!out.address || !Number.isFinite(out.amount) || out.amount <= 0) {
@@ -163,7 +140,6 @@ export async function validateTransaction(tx, utxoPool) {
     detail: 'Tất cả TxOut đều có số token > 0 và địa chỉ nhận hợp lệ.',
   });
 
-  // Quy tắc 3 & 4: Tồn tại trong UTXO Pool (Chống Double-spending) & Không trùng TxIn trong cùng 1 Tx
   const seenKeys = new Set();
   const referencedUtxos = [];
 
@@ -200,7 +176,6 @@ export async function validateTransaction(tx, utxoPool) {
     detail: `Tất cả ${tx.inputs.length} UTXO đầu vào đều đang tồn tại và chưa bị tiêu trong UTXO Pool.`,
   });
 
-  // Quy tắc 5: Xác minh chữ ký số & quyền sở hữu UTXO
   const signable = getSignablePayload(tx);
   for (const { inp, utxo, index } of referencedUtxos) {
     const derivedAddr = await addressFromPublicKey(inp.publicKey);
@@ -225,7 +200,6 @@ export async function validateTransaction(tx, utxoPool) {
     detail: 'Chữ ký số ECDSA hợp lệ và khớp với chủ sở hữu UTXO.',
   });
 
-  // Quy tắc 6: Cân bằng giá trị (Tổng Input >= Tổng Output)
   const totalIn = referencedUtxos.reduce((sum, item) => sum + item.utxo.amount, 0);
   const totalOut = tx.outputs.reduce((sum, out) => sum + out.amount, 0);
 
@@ -240,6 +214,20 @@ export async function validateTransaction(tx, utxoPool) {
     rule: '6. Bảo toàn giá trị (Input >= Output)',
     passed: true,
     detail: `Tổng Input (${totalIn}) = Tổng Output (${totalOut})${totalIn > totalOut ? ` (Phí: ${totalIn - totalOut})` : ''}.`,
+  });
+
+  const expectedTxId = await calculateTxId(tx);
+  if (!tx.txId || tx.txId !== expectedTxId) {
+    return fail(
+      '7. Toàn vẹn mã giao dịch (txId)',
+      'Mã txId không khớp với dữ liệu băm SHA-256 của giao dịch!'
+    );
+  }
+
+  steps.push({
+    rule: '7. Toàn vẹn mã giao dịch (txId)',
+    passed: true,
+    detail: `txId (${tx.txId.slice(0, 12)}...) khớp với SHA-256 của giao dịch.`,
   });
 
   return { valid: true, steps, totalIn, totalOut, error: null };

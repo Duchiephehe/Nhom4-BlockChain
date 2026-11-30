@@ -7,8 +7,12 @@ import {
   ShieldAlert,
   KeyRound,
   Info,
+  Code2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { getWalletUTXOs, getWalletBalance, selectCoins } from '../core/utxoPool';
+import { buildManualSelection } from '../core/transaction';
 
 export default function TransferPanel({
   wallets,
@@ -22,6 +26,10 @@ export default function TransferPanel({
   const [senderId, setSenderId] = useState(wallets[0]?.id || '');
   const [receiverId, setReceiverId] = useState(wallets[1]?.id || '');
   const [amount, setAmount] = useState('70');
+  const [selectionMode, setSelectionMode] = useState('auto');
+  const [manualKeys, setManualKeys] = useState([]);
+  const [showRawJson, setShowRawJson] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const sender = wallets.find((w) => w.id === senderId) || wallets[0];
   const receiver = wallets.find((w) => w.id === receiverId) || wallets[1] || wallets[0];
@@ -35,8 +43,23 @@ export default function TransferPanel({
 
   const coinSelection = useMemo(() => {
     if (!sender || !Number.isFinite(numericAmount) || numericAmount <= 0) return null;
+    if (selectionMode === 'manual') {
+      const picked = senderUtxos.filter((u) => manualKeys.includes(u.key));
+      return buildManualSelection(picked, numericAmount);
+    }
     return selectCoins(senderUtxos, numericAmount);
-  }, [sender, senderUtxos, numericAmount]);
+  }, [sender, senderUtxos, numericAmount, selectionMode, manualKeys]);
+
+  const handleSenderChange = (newId) => {
+    setSenderId(newId);
+    setManualKeys([]);
+  };
+
+  const toggleManualUtxo = (key) => {
+    setManualKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
 
   const isSameWallet = sender && receiver && sender.id === receiver.id;
   const canSubmit =
@@ -47,16 +70,36 @@ export default function TransferPanel({
     numericAmount > 0 &&
     coinSelection !== null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onSendTransaction({
+    await onSendTransaction({
       sender,
       receiver,
       amount: numericAmount,
       selection: coinSelection,
     });
+    setManualKeys([]);
   };
+
+  const handleCopyJson = () => {
+    if (!lastTx) return;
+    navigator.clipboard.writeText(JSON.stringify(lastTx, null, 2));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const flowStatus = useMemo(() => {
+    if (!validationReport) {
+      return canSubmit
+        ? ['active', 'pending', 'pending', 'pending']
+        : ['pending', 'pending', 'pending', 'pending'];
+    }
+    if (validationReport.valid) {
+      return ['done', 'done', 'done', 'done'];
+    }
+    return ['done', 'done', 'failed', 'pending'];
+  }, [validationReport, canSubmit]);
 
   return (
     <section className="card">
@@ -69,6 +112,13 @@ export default function TransferPanel({
       </div>
 
       <div className="card-body">
+        <div className="tx-flow-bar">
+          <div className={`flow-step ${flowStatus[0]}`}>1. Tạo TxIn / TxOut</div>
+          <div className={`flow-step ${flowStatus[1]}`}>2. Ký số ECDSA</div>
+          <div className={`flow-step ${flowStatus[2]}`}>3. Validate 7 bước</div>
+          <div className={`flow-step ${flowStatus[3]}`}>4. Cập nhật Pool & Block</div>
+        </div>
+
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div className="form-group">
@@ -76,7 +126,7 @@ export default function TransferPanel({
               <select
                 className="select"
                 value={sender?.id || ''}
-                onChange={(e) => setSenderId(e.target.value)}
+                onChange={(e) => handleSenderChange(e.target.value)}
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -103,10 +153,38 @@ export default function TransferPanel({
           </div>
 
           <div className="form-group">
-            <label>
-              Số lượng Token muốn chuyển (Số dư khả dụng của {sender?.label}:{' '}
-              <strong>{senderBalance} Token</strong>)
-            </label>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <label>
+                Số lượng Token muốn chuyển (Số dư {sender?.label}:{' '}
+                <strong>{senderBalance} Token</strong>)
+              </label>
+
+              <div className="mode-switch">
+                <button
+                  type="button"
+                  className={`mode-btn ${selectionMode === 'auto' ? 'active' : ''}`}
+                  onClick={() => setSelectionMode('auto')}
+                >
+                  Chọn UTXO Tự động
+                </button>
+                <button
+                  type="button"
+                  className={`mode-btn ${selectionMode === 'manual' ? 'active' : ''}`}
+                  onClick={() => setSelectionMode('manual')}
+                >
+                  Chọn UTXO Thủ công
+                </button>
+              </div>
+            </div>
+
             <input
               className="input"
               type="number"
@@ -118,13 +196,47 @@ export default function TransferPanel({
             />
           </div>
 
+          {selectionMode === 'manual' && (
+            <div style={{ marginBottom: '12px' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: '6px' }}>
+                Tích chọn các UTXO của {sender?.label} để đưa vào TxIn:
+              </div>
+              {senderUtxos.length === 0 ? (
+                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                  Ví này không có UTXO nào.
+                </div>
+              ) : (
+                <div className="manual-utxo-list">
+                  {senderUtxos.map((u) => {
+                    const checked = manualKeys.includes(u.key);
+                    return (
+                      <label
+                        key={u.key}
+                        className={`manual-utxo-item ${checked ? 'checked' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleManualUtxo(u.key)}
+                        />
+                        <span>{u.amount} Token</span>
+                        <span className="mono" style={{ fontSize: '0.72rem', opacity: 0.75 }}>
+                          ({u.txId.slice(0, 6)}..:{u.outputIndex})
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {isSameWallet && (
             <div style={{ color: '#dc2626', fontSize: '0.82rem', marginBottom: '10px' }}>
               Vui lòng chọn Ví nhận khác với Ví gửi.
             </div>
           )}
 
-          {/* Xem trước cơ chế Input -> Output của UTXO */}
           <div className="preview-box">
             <div className="preview-title">
               <Info size={15} />
@@ -133,11 +245,15 @@ export default function TransferPanel({
 
             {!Number.isFinite(numericAmount) || numericAmount <= 0 ? (
               <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-                Nhập số lượng token hợp lệ (&gt; 0) để xem thuật toán chọn UTXO.
+                Nhập số lượng token hợp lệ (&gt; 0) để xem cấu trúc TxIn / TxOut.
               </div>
             ) : !coinSelection ? (
               <div style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
-                Không đủ UTXO! Tổng số dư ({senderBalance}) nhỏ hơn số muốn chuyển ({numericAmount}).
+                {selectionMode === 'manual'
+                  ? `Các UTXO bạn chọn chưa đủ ${numericAmount} Token (hiện chọn ${senderUtxos
+                      .filter((u) => manualKeys.includes(u.key))
+                      .reduce((s, u) => s + u.amount, 0)} Token).`
+                  : `Không đủ UTXO! Tổng số dư (${senderBalance}) nhỏ hơn số muốn chuyển (${numericAmount}).`}
               </div>
             ) : (
               <div className="io-grid">
@@ -218,10 +334,46 @@ export default function TransferPanel({
               <KeyRound size={15} />
               Thử giả mạo chữ ký
             </button>
+
+            {lastTx && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setShowRawJson((prev) => !prev)}
+              >
+                <Code2 size={15} />
+                {showRawJson ? 'Ẩn Raw JSON' : 'Xem Raw JSON Tx'}
+              </button>
+            )}
           </div>
         </form>
 
-        {/* Kết quả Validate Transaction (6 quy tắc) */}
+        {showRawJson && lastTx && (
+          <div style={{ marginTop: '12px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+              }}
+            >
+              <span>Cấu trúc dữ liệu JSON của Transaction gần nhất:</span>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                onClick={handleCopyJson}
+              >
+                {copied ? <Check size={13} color="#16a34a" /> : <Copy size={13} />}
+                {copied ? 'Đã copy' : 'Copy JSON'}
+              </button>
+            </div>
+            <pre className="raw-json-box">{JSON.stringify(lastTx, null, 2)}</pre>
+          </div>
+        )}
+
         {validationReport && (
           <div className={`validation-box ${validationReport.valid ? 'valid' : 'invalid'}`}>
             <div className="validation-header">
