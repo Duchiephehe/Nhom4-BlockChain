@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Database, Blocks, ArrowRight } from 'lucide-react';
+import { Database, Blocks, ArrowRight, ShieldCheck } from 'lucide-react';
+import CryptoLabPanel from './CryptoLabPanel';
 
 export default function ExplorerPanel({ utxoPool, blocks, wallets }) {
   const [activeTab, setActiveTab] = useState('pool');
@@ -31,11 +32,21 @@ export default function ExplorerPanel({ utxoPool, blocks, wallets }) {
             <Blocks size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} />
             Chuỗi Block & Lịch sử Giao dịch ({blocks.length} Block)
           </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'crypto' ? 'active' : ''}`}
+            onClick={() => setActiveTab('crypto')}
+          >
+            <ShieldCheck size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} />
+            Phòng thí nghiệm Mật mã (Hash & Chữ ký)
+          </button>
         </div>
       </div>
 
       <div className="card-body">
-        {activeTab === 'pool' ? (
+        {activeTab === 'crypto' ? (
+          <CryptoLabPanel wallets={wallets} />
+        ) : activeTab === 'pool' ? (
           <div className="table-wrap">
             <table>
               <thead>

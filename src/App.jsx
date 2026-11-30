@@ -27,8 +27,6 @@ export default function App() {
     const alice = await createWallet('Ví A (Alice)');
     const bob = await createWallet('Ví B (Bob)');
 
-    // Khởi tạo giao dịch Genesis giống ví dụ trong báo cáo:
-    // Alice có 2 UTXO (50 và 40 Token = 90 Token), Bob có 1 UTXO (30 Token)
     const genesisTx = buildTransaction({
       inputs: [],
       outputs: [
@@ -82,6 +80,10 @@ export default function App() {
   const handleCreateWallet = async (label) => {
     const newWallet = await createWallet(label);
     setWallets((prev) => [...prev, newWallet]);
+  };
+
+  const handleImportWallet = (importedWallet) => {
+    setWallets((prev) => [...prev, importedWallet]);
   };
 
   const handleSendTransaction = async ({ sender, receiver, amount, selection }) => {
@@ -145,7 +147,6 @@ export default function App() {
     const rawTx = buildTransaction({ inputs, outputs });
     const signedTx = await signTransaction(rawTx, sender.privateKeyJwk);
 
-    // Giả lập kẻ gian sửa số tiền nhận sau khi đã ký
     const tamperedTx = {
       ...signedTx,
       outputs: signedTx.outputs.map((out, idx) =>
@@ -208,6 +209,7 @@ export default function App() {
             wallets={wallets}
             utxoPool={utxoPool}
             onCreateWallet={handleCreateWallet}
+            onImportWallet={handleImportWallet}
           />
           <TransferPanel
             wallets={wallets}

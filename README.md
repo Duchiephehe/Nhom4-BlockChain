@@ -52,20 +52,16 @@ src/
 * **Node.js** (phiên bản 18 trở lên) và **npm**
 
 ### Các bước chạy dự án
-1. Clone repository về máy:
-   ```bash
-   git clone https://github.com/Duchiephehe/Nhom4-BlockChain.git
-   cd Nhom4-BlockChain
-   ```
-2. Cài đặt các thư viện phụ thuộc:
+Mở terminal ngay tại thư mục gốc của dự án và chạy lần lượt:
+1. Cài đặt các thư viện phụ thuộc (chỉ cần chạy lần đầu):
    ```bash
    npm install
    ```
-3. Chạy ứng dụng ở chế độ phát triển:
+2. Chạy ứng dụng:
    ```bash
    npm run dev
    ```
-4. Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định: `http://localhost:5173`).
+3. Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định: `http://localhost:5173`).
 
 ### Kiểm tra Build & Lint
 ```bash
