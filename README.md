@@ -31,17 +31,22 @@
 ## 2. Cấu trúc thư mục & Phân công module
 
 ```text
-src/
-├── core/
-│   ├── blockchain.js    # Cấu trúc Block, liên kết Hash (Thành viên 1)
-│   ├── crypto.js        # SHA-256, tạo ví ECDSA, ký & xác minh (Thành viên 2)
-│   ├── transaction.js   # TxIn, TxOut, Transaction, validateTransaction (Thành viên 3)
-│   └── utxoPool.js      # UTXO Pool, Coin Selection, cập nhật Pool (Thành viên 4)
-├── components/
-│   ├── WalletPanel.jsx      # Giao diện Ví & danh sách UTXO của từng ví
-│   ├── TransferPanel.jsx    # Giao diện tạo, ký, validate & test bảo mật Transaction
-│   └── ExplorerPanel.jsx    # Giao diện UTXO Pool & Chuỗi Block
-└── App.jsx
+Nhom4-BlockChain/
+├── utxo-app/                    # Mã nguồn ứng dụng React (Vite)
+│   └── src/
+│       ├── core/
+│       │   ├── blockchain.js    # Cấu trúc Block, liên kết Hash (Thành viên 1)
+│       │   ├── crypto.js        # SHA-256, ECDSA, Convert định dạng (Thành viên 2)
+│       │   ├── transaction.js   # TxIn, TxOut, Validate 7 bước (Thành viên 3)
+│       │   └── utxoPool.js      # UTXO Pool, Coin Selection (Thành viên 4)
+│       ├── components/
+│       │   ├── WalletPanel.jsx      # Quản lý Ví, Export/Import JSON & UTXO
+│       │   ├── TransferPanel.jsx    # Tạo, ký, validate & test bảo mật Transaction
+│       │   ├── ExplorerPanel.jsx    # UTXO Pool & Chuỗi Block
+│       │   └── CryptoLabPanel.jsx   # Thử nghiệm SHA-256, Hex/Base64 & Verify chữ ký
+│       └── App.jsx
+├── .gitignore
+└── README.md
 ```
 
 ---
@@ -52,19 +57,24 @@ src/
 * **Node.js** (phiên bản 18 trở lên) và **npm**
 
 ### Các bước chạy dự án
-Mở terminal ngay tại thư mục gốc của dự án và chạy lần lượt:
-1. Cài đặt các thư viện phụ thuộc (chỉ cần chạy lần đầu):
+Mở terminal tại thư mục gốc của repository và chạy lần lượt:
+1. Di chuyển vào thư mục ứng dụng:
+   ```bash
+   cd utxo-app
+   ```
+2. Cài đặt các thư viện phụ thuộc (chỉ cần chạy lần đầu):
    ```bash
    npm install
    ```
-2. Chạy ứng dụng:
+3. Chạy ứng dụng:
    ```bash
    npm run dev
    ```
-3. Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định: `http://localhost:5173`).
+4. Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định: `http://localhost:5173`).
 
-### Kiểm tra Build & Lint
+### Kiểm tra Build & Lint (trong `utxo-app/`)
 ```bash
+cd utxo-app
 npm run build
 npm run lint
 ```
