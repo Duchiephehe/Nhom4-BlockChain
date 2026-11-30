@@ -27,6 +27,7 @@ export default function TransferPanel({
   const [receiverId, setReceiverId] = useState(wallets[1]?.id || '');
   const [amount, setAmount] = useState('70');
   const [selectionMode, setSelectionMode] = useState('auto');
+  const [coinStrategy, setCoinStrategy] = useState('smallest');
   const [manualKeys, setManualKeys] = useState([]);
   const [showRawJson, setShowRawJson] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -47,8 +48,8 @@ export default function TransferPanel({
       const picked = senderUtxos.filter((u) => manualKeys.includes(u.key));
       return buildManualSelection(picked, numericAmount);
     }
-    return selectCoins(senderUtxos, numericAmount);
-  }, [sender, senderUtxos, numericAmount, selectionMode, manualKeys]);
+    return selectCoins(senderUtxos, numericAmount, coinStrategy);
+  }, [sender, senderUtxos, numericAmount, selectionMode, manualKeys, coinStrategy]);
 
   const handleSenderChange = (newId) => {
     setSenderId(newId);
@@ -106,7 +107,7 @@ export default function TransferPanel({
       <div className="card-header">
         <h2 className="card-title">
           <Send size={18} color="#2563eb" />
-          Tạo, Ký & Xác thực Giao dịch (Transaction)
+          Tạo, Ký & Xác thực Giao dịch
         </h2>
         <span className="badge badge-amber">Mô hình UTXO</span>
       </div>
@@ -122,7 +123,7 @@ export default function TransferPanel({
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div className="form-group">
-              <label>Ví gửi (Sender)</label>
+              <label>Ví gửi</label>
               <select
                 className="select"
                 value={sender?.id || ''}
@@ -137,7 +138,7 @@ export default function TransferPanel({
             </div>
 
             <div className="form-group">
-              <label>Ví nhận (Receiver)</label>
+              <label>Ví nhận</label>
               <select
                 className="select"
                 value={receiver?.id || ''}
@@ -194,6 +195,29 @@ export default function TransferPanel({
               onChange={(e) => setAmount(e.target.value)}
               placeholder="Nhập số token..."
             />
+
+            {selectionMode === 'auto' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  marginTop: '4px',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <span style={{ color: '#64748b', fontWeight: 600 }}>Chiến lược Coin Selection:</span>
+                <select
+                  className="select"
+                  style={{ width: 'auto', padding: '4px 10px', fontSize: '0.8rem' }}
+                  value={coinStrategy}
+                  onChange={(e) => setCoinStrategy(e.target.value)}
+                >
+                  <option value="smallest">Ưu tiên UTXO nhỏ trước</option>
+                  <option value="largest">Ưu tiên UTXO lớn trước</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {selectionMode === 'manual' && (
@@ -240,7 +264,7 @@ export default function TransferPanel({
           <div className="preview-box">
             <div className="preview-title">
               <Info size={15} />
-              Xem trước cấu trúc Input (TxIn) & Output (TxOut)
+              Xem trước đầu vào & đầu ra
             </div>
 
             {!Number.isFinite(numericAmount) || numericAmount <= 0 ? (

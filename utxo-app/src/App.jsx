@@ -10,10 +10,12 @@ import {
   validateTransaction,
 } from './core/transaction';
 import { applyTransactionToPool } from './core/utxoPool';
-import { createBlock } from './core/blockchain';
+import { createBlock, validateChain } from './core/blockchain';
 import WalletPanel from './components/WalletPanel';
 import TransferPanel from './components/TransferPanel';
 import ExplorerPanel from './components/ExplorerPanel';
+
+const STORAGE_KEY = 'nhom4_utxo_state_v1';
 
 export default function App() {
   const [wallets, setWallets] = useState([]);
@@ -21,6 +23,7 @@ export default function App() {
   const [blocks, setBlocks] = useState([]);
   const [lastTx, setLastTx] = useState(null);
   const [validationReport, setValidationReport] = useState(null);
+  const [chainReport, setChainReport] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const createInitialState = useCallback(async () => {
@@ -54,21 +57,64 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    createInitialState().then((data) => {
+
+    const loadState = async () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (
+            Array.isArray(parsed.wallets) &&
+            parsed.wallets.length > 0 &&
+            parsed.utxoPool &&
+            Array.isArray(parsed.blocks) &&
+            parsed.blocks.length > 0
+          ) {
+            if (!cancelled) {
+              setWallets(parsed.wallets);
+              setUtxoPool(parsed.utxoPool);
+              setBlocks(parsed.blocks);
+              setLastTx(parsed.lastTx || null);
+              setLoading(false);
+            }
+            return;
+          }
+        }
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+
+      const data = await createInitialState();
       if (cancelled) return;
       setWallets(data.wallets);
       setUtxoPool(data.utxoPool);
       setBlocks(data.blocks);
       setLoading(false);
-    });
+    };
+
+    loadState();
     return () => {
       cancelled = true;
     };
   }, [createInitialState]);
 
+  useEffect(() => {
+    if (loading || wallets.length === 0 || blocks.length === 0) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ wallets, utxoPool, blocks, lastTx })
+      );
+    } catch {
+      return;
+    }
+  }, [loading, wallets, utxoPool, blocks, lastTx]);
+
   const handleResetDemo = async () => {
     setLoading(true);
+    localStorage.removeItem(STORAGE_KEY);
     setValidationReport(null);
+    setChainReport(null);
     setLastTx(null);
     const data = await createInitialState();
     setWallets(data.wallets);
@@ -118,6 +164,7 @@ export default function App() {
       setUtxoPool(nextPool);
       setBlocks((prev) => [...prev, newBlock]);
       setLastTx(signedTx);
+      setChainReport(null);
     }
   };
 
@@ -126,7 +173,7 @@ export default function App() {
     const result = await validateTransaction(lastTx, utxoPool);
     setValidationReport({
       ...result,
-      title: 'Phát hiện tấn công Double-Spending (Chi tiêu hai lần)!',
+      title: 'Phát hiện tấn công Double-spending!',
     });
   };
 
@@ -161,6 +208,39 @@ export default function App() {
     });
   };
 
+  const handleVerifyChain = async () => {
+    const report = await validateChain(blocks);
+    setChainReport({
+      ...report,
+      isTamperTest: false,
+    });
+  };
+
+  const handleTestTamperBlock = async () => {
+    const tamperedBlocks = blocks.map((block, idx) => {
+      if (idx !== 0) return block;
+      return {
+        ...block,
+        transactions: block.transactions.map((tx, txIdx) =>
+          txIdx === 0
+            ? {
+                ...tx,
+                outputs: tx.outputs.map((out, outIdx) =>
+                  outIdx === 0 ? { ...out, amount: out.amount + 9999 } : out
+                ),
+              }
+            : tx
+        ),
+      };
+    });
+
+    const report = await validateChain(tamperedBlocks);
+    setChainReport({
+      ...report,
+      isTamperTest: true,
+    });
+  };
+
   const totalTokens = Object.values(utxoPool).reduce((sum, u) => sum + u.amount, 0);
 
   if (loading) {
@@ -181,7 +261,7 @@ export default function App() {
             </div>
             <div>
               <h1>Nhom4-BlockChain • Ứng dụng Chuyển Token Mô hình UTXO</h1>
-              <p>Mô phỏng Tạo ví (ECDSA) • Giao dịch TxIn/TxOut • Validate 6 bước • UTXO Pool</p>
+              <p>Mô phỏng Tạo ví (ECDSA) • Giao dịch TxIn/TxOut • Validate 7 bước • UTXO Pool</p>
             </div>
           </div>
 
@@ -222,7 +302,14 @@ export default function App() {
           />
         </div>
 
-        <ExplorerPanel utxoPool={utxoPool} blocks={blocks} wallets={wallets} />
+        <ExplorerPanel
+          utxoPool={utxoPool}
+          blocks={blocks}
+          wallets={wallets}
+          chainReport={chainReport}
+          onVerifyChain={handleVerifyChain}
+          onTestTamperBlock={handleTestTamperBlock}
+        />
       </main>
     </div>
   );

@@ -5,7 +5,7 @@
 
 ## Thành viên nhóm & Phân công công việc
 
-| Vai trò | Họ và tên | MSSV | Nhiệm vụ Thực hành (Code) | Nhiệm vụ Viết báo cáo |
+| Vai trò | Họ và tên | MSSV | Nhiệm vụ Thực hành | Nhiệm vụ Viết báo cáo |
 | :--- | :--- | :---: | :--- | :--- |
 | **Nhóm trưởng (Thành viên 4)** | **Nguyễn Tùng Dương** | `2351170588` | Thuật toán Coin Selection, Xử lý Double Spending, Cập nhật & duy trì UTXO Pool, Kiểm thử với các script test | Mô tả luồng UTXO, Kiểm tra & Kiểm thử (Chương 3), Kết luận (Chương 4) |
 | **Thành viên 1** | Vương Tiến Dũng | `2351170586` | Xây dựng cấu trúc lõi (Block, Blockchain, Lưu trữ dữ liệu), Xây dựng UI | Đặt vấn đề (Chương 1), Lý thuyết Blockchain (Chương 2), Cấu trúc dữ liệu (Chương 3) |

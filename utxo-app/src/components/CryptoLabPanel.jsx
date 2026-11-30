@@ -165,7 +165,7 @@ export default function CryptoLabPanel({ wallets }) {
         </div>
 
         <div className="form-group">
-          <label>Dữ liệu gốc (Message):</label>
+          <label>Dữ liệu gốc:</label>
           <input
             className="input"
             type="text"
@@ -206,7 +206,7 @@ export default function CryptoLabPanel({ wallets }) {
 
         <button type="button" className="btn btn-outline" onClick={handleVerify}>
           <ShieldCheck size={15} />
-          Xác minh Chữ ký (Verify)
+          Xác minh Chữ ký
         </button>
 
         {verifyResult !== null && (
@@ -219,14 +219,14 @@ export default function CryptoLabPanel({ wallets }) {
                 <>
                   <CheckCircle2 size={18} color="#16a34a" />
                   <span style={{ color: '#15803d' }}>
-                    HỢP LỆ (True) — Chữ ký khớp với dữ liệu và Public Key!
+                    HỢP LỆ — Chữ ký khớp với dữ liệu và Public Key!
                   </span>
                 </>
               ) : (
                 <>
                   <XCircle size={18} color="#dc2626" />
                   <span style={{ color: '#b91c1c' }}>
-                    KHÔNG HỢP LỆ (False) — Dữ liệu, Public Key hoặc Chữ ký đã bị sai!
+                    KHÔNG HỢP LỆ — Dữ liệu, Public Key hoặc Chữ ký đã bị sai!
                   </span>
                 </>
               )}

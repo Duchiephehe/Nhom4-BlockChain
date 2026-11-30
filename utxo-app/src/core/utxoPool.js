@@ -13,8 +13,10 @@ export function getWalletBalance(utxoPool, address) {
   return getWalletUTXOs(utxoPool, address).reduce((sum, u) => sum + u.amount, 0);
 }
 
-export function selectCoins(walletUtxos, targetAmount) {
-  const sorted = [...walletUtxos].sort((a, b) => a.amount - b.amount);
+export function selectCoins(walletUtxos, targetAmount, strategy = 'smallest') {
+  const sorted = [...walletUtxos].sort((a, b) =>
+    strategy === 'largest' ? b.amount - a.amount : a.amount - b.amount
+  );
   const selected = [];
   let totalSelected = 0;
 
