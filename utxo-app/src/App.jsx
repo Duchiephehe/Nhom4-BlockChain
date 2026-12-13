@@ -180,6 +180,28 @@ export default function App() {
     });
   };
 
+  const handleTestDuplicateInput = async ({ sender, receiver, amount, selection }) => {
+    if (!selection?.selected?.length) return;
+    const targetUtxo = selection.selected[0];
+    const dupInput = createTxIn({
+      txId: targetUtxo.txId,
+      outputIndex: targetUtxo.outputIndex,
+      publicKey: sender.publicKeyHex,
+    });
+
+    const rawTx = buildTransaction({
+      inputs: [dupInput, { ...dupInput }],
+      outputs: [createTxOut({ address: receiver.address, amount })],
+    });
+    const signedTx = await signTransaction(rawTx, sender.privateKeyJwk);
+    const result = await validateTransaction(signedTx, utxoPool);
+
+    setValidationReport({
+      ...result,
+      title: 'Phát hiện Double-spending (Trùng lặp TxIn trong 1 giao dịch)!',
+    });
+  };
+
   const handleTestTamperSignature = async ({ sender, receiver, amount, selection }) => {
     const inputs = selection.selected.map((utxo) =>
       createTxIn({
@@ -344,13 +366,14 @@ export default function App() {
               validationReport={validationReport}
               onSendTransaction={handleSendTransaction}
               onTestDoubleSpend={handleTestDoubleSpend}
+              onTestDuplicateInput={handleTestDuplicateInput}
               onTestTamperSignature={handleTestTamperSignature}
             />
           </div>
         )}
 
         {activePage === 'pool' && (
-          <UtxoPoolPanel utxoPool={utxoPool} wallets={wallets} />
+          <UtxoPoolPanel utxoPool={utxoPool} blocks={blocks} wallets={wallets} />
         )}
 
         {activePage === 'blocks' && (

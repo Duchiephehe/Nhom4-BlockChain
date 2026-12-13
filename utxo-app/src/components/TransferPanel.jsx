@@ -21,6 +21,7 @@ export default function TransferPanel({
   validationReport,
   onSendTransaction,
   onTestDoubleSpend,
+  onTestDuplicateInput,
   onTestTamperSignature,
 }) {
   const [senderId, setSenderId] = useState(wallets[0]?.id || '');
@@ -215,6 +216,7 @@ export default function TransferPanel({
                 >
                   <option value="smallest">Ưu tiên UTXO nhỏ trước</option>
                   <option value="largest">Ưu tiên UTXO lớn trước</option>
+                  <option value="optimal">Tối ưu (Ít tiền thối &amp; ít input nhất)</option>
                 </select>
               </div>
             )}
@@ -339,6 +341,24 @@ export default function TransferPanel({
             >
               <ShieldAlert size={15} />
               Thử Double-Spending
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-danger-outline"
+              disabled={!canSubmit || !onTestDuplicateInput}
+              onClick={() =>
+                onTestDuplicateInput({
+                  sender,
+                  receiver,
+                  amount: numericAmount,
+                  selection: coinSelection,
+                })
+              }
+              title="Tạo giao dịch dùng trùng 1 UTXO hai lần trong TxIn để kiểm tra bước 3"
+            >
+              <ShieldAlert size={15} />
+              Thử trùng Input (TxIn)
             </button>
 
             <button
