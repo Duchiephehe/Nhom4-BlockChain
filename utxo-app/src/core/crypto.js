@@ -1,4 +1,23 @@
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function sortObjectKeys(value) {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(sortObjectKeys);
+  }
+  const sorted = {};
+  for (const key of Object.keys(value).sort()) {
+    sorted[key] = sortObjectKeys(value[key]);
+  }
+  return sorted;
+}
+
+export function canonicalStringify(value) {
+  return JSON.stringify(sortObjectKeys(value));
+}
 
 export function bufferToHex(buffer) {
   return Array.from(new Uint8Array(buffer))
@@ -6,7 +25,35 @@ export function bufferToHex(buffer) {
     .join('');
 }
 
+export function stringToBytes(str) {
+  if (typeof str !== 'string') {
+    throw new Error('Dữ liệu đầu vào phải là chuỗi (string).');
+  }
+  return encoder.encode(str);
+}
+
+export function bytesToString(bytes) {
+  if (bytes instanceof Uint8Array) {
+    return decoder.decode(bytes);
+  }
+  if (bytes instanceof ArrayBuffer) {
+    return decoder.decode(new Uint8Array(bytes));
+  }
+  throw new Error('Dữ liệu đầu vào phải là Uint8Array hoặc ArrayBuffer.');
+}
+
+export function stringToHex(str) {
+  return bufferToHex(stringToBytes(str).buffer);
+}
+
+export function hexToString(hex) {
+  return bytesToString(hexToBuffer(hex));
+}
+
 export function hexToBuffer(hex) {
+  if (typeof hex !== 'string') {
+    throw new Error('Chuỗi Hex không hợp lệ.');
+  }
   const clean = hex.replace(/^0x/i, '').trim();
   if (!clean || clean.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) {
     throw new Error('Chuỗi Hex không hợp lệ.');
@@ -50,9 +97,38 @@ export function formatAddressShort(address, head = 10, tail = 6) {
 }
 
 export async function sha256(message) {
-  const data = encoder.encode(message);
+  const data = stringToBytes(message);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   return bufferToHex(hashBuffer);
+}
+
+
+export async function calculateMerkleRoot(txIds) {
+  if (!Array.isArray(txIds)) {
+    throw new Error('Danh sách txId phải là một mảng.');
+  }
+  if (txIds.length === 0) {
+    return sha256('');
+  }
+  for (const id of txIds) {
+    if (typeof id !== 'string' || !id.trim()) {
+      throw new Error('Mỗi txId trong Merkle Tree phải là chuỗi hợp lệ.');
+    }
+  }
+
+  let level = [...txIds];
+  while (level.length > 1) {
+    if (level.length % 2 === 1) {
+      level.push(level[level.length - 1]);
+    }
+    const nextLevel = [];
+    for (let i = 0; i < level.length; i += 2) {
+      nextLevel.push(await sha256(level[i] + level[i + 1]));
+    }
+    level = nextLevel;
+  }
+
+  return level[0];
 }
 
 export async function createWallet(label = 'Ví mới') {
@@ -117,6 +193,12 @@ export async function importWalletJson(jsonText) {
 }
 
 export async function signData(dataString, privateKeyJwk) {
+  if (typeof dataString !== 'string') {
+    throw new Error('Dữ liệu cần ký phải là chuỗi (string).');
+  }
+  if (!privateKeyJwk || typeof privateKeyJwk !== 'object') {
+    throw new Error('Private Key (JWK) không hợp lệ.');
+  }
   const privateKey = await crypto.subtle.importKey(
     'jwk',
     privateKeyJwk,
@@ -128,7 +210,7 @@ export async function signData(dataString, privateKeyJwk) {
   const signatureBuffer = await crypto.subtle.sign(
     { name: 'ECDSA', hash: { name: 'SHA-256' } },
     privateKey,
-    encoder.encode(dataString)
+    stringToBytes(dataString)
   );
 
   return bufferToHex(signatureBuffer);
@@ -136,7 +218,15 @@ export async function signData(dataString, privateKeyJwk) {
 
 export async function verifySignature(dataString, signatureHex, publicKeyHex) {
   try {
-    if (!signatureHex || !publicKeyHex) return false;
+    if (
+      typeof dataString !== 'string' ||
+      typeof signatureHex !== 'string' ||
+      typeof publicKeyHex !== 'string' ||
+      !signatureHex.trim() ||
+      !publicKeyHex.trim()
+    ) {
+      return false;
+    }
     const publicKey = await crypto.subtle.importKey(
       'raw',
       hexToBuffer(publicKeyHex),
@@ -149,7 +239,7 @@ export async function verifySignature(dataString, signatureHex, publicKeyHex) {
       { name: 'ECDSA', hash: { name: 'SHA-256' } },
       publicKey,
       hexToBuffer(signatureHex),
-      encoder.encode(dataString)
+      stringToBytes(dataString)
     );
   } catch {
     return false;
