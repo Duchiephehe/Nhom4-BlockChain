@@ -16,8 +16,12 @@ import TransferPanel from './components/TransferPanel';
 import UtxoPoolPanel from './components/UtxoPoolPanel';
 import BlockchainPanel from './components/BlockchainPanel';
 import CryptoLabPanel from './components/CryptoLabPanel';
-
-const STORAGE_KEY = 'nhom4_utxo_state_v1';
+import {
+  deserializeAppState,
+  loadStoredState,
+  resetStorage,
+  saveStoredState,
+} from './utils/storage';
 
 export default function App() {
   const [activePage, setActivePage] = useState('transfer');
@@ -27,6 +31,7 @@ export default function App() {
   const [lastTx, setLastTx] = useState(null);
   const [validationReport, setValidationReport] = useState(null);
   const [chainReport, setChainReport] = useState(null);
+  const [storageError, setStorageError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const createInitialState = useCallback(async () => {
@@ -63,28 +68,22 @@ export default function App() {
 
     const loadState = async () => {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const saved = loadStoredState();
         if (saved) {
-          const parsed = JSON.parse(saved);
-          if (
-            Array.isArray(parsed.wallets) &&
-            parsed.wallets.length > 0 &&
-            parsed.utxoPool &&
-            Array.isArray(parsed.blocks) &&
-            parsed.blocks.length > 0
-          ) {
-            if (!cancelled) {
-              setWallets(parsed.wallets);
-              setUtxoPool(parsed.utxoPool);
-              setBlocks(parsed.blocks);
-              setLastTx(parsed.lastTx || null);
-              setLoading(false);
-            }
-            return;
+          if (!cancelled) {
+            setWallets(saved.wallets);
+            setUtxoPool(saved.utxoPool);
+            setBlocks(saved.blocks);
+            setLastTx(saved.lastTx);
+            setLoading(false);
           }
+          return;
         }
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
+      } catch (error) {
+        resetStorage();
+        if (!cancelled) {
+          setStorageError(`Không thể khôi phục dữ liệu đã lưu: ${error.message}`);
+        }
       }
 
       const data = await createInitialState();
@@ -103,27 +102,47 @@ export default function App() {
 
   useEffect(() => {
     if (loading || wallets.length === 0 || blocks.length === 0) return;
+    let errorTimer;
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ wallets, utxoPool, blocks, lastTx })
-      );
-    } catch {
-      return;
+      saveStoredState({ wallets, utxoPool, blocks, lastTx });
+    } catch (error) {
+      const message = `Không thể lưu dữ liệu Blockchain: ${error.message}`;
+      errorTimer = window.setTimeout(() => setStorageError(message), 0);
     }
+
+    return () => window.clearTimeout(errorTimer);
   }, [loading, wallets, utxoPool, blocks, lastTx]);
 
   const handleResetDemo = async () => {
     setLoading(true);
-    localStorage.removeItem(STORAGE_KEY);
+    resetStorage();
     setValidationReport(null);
     setChainReport(null);
+    setStorageError('');
     setLastTx(null);
     const data = await createInitialState();
     setWallets(data.wallets);
     setUtxoPool(data.utxoPool);
     setBlocks(data.blocks);
     setLoading(false);
+  };
+
+  const handleImportState = async (importedState) => {
+    const importedData = deserializeAppState(importedState);
+    const chainReport = await validateChain(importedData.blocks);
+    if (!chainReport.valid) {
+      throw new Error(
+        'File JSON không hợp lệ: Dữ liệu Block hoặc Hash đã bị chỉnh sửa!'
+      );
+    }
+
+    setWallets(importedData.wallets);
+    setUtxoPool(importedData.utxoPool);
+    setBlocks(importedData.blocks);
+    setLastTx(importedData.lastTx);
+    setValidationReport(null);
+    setChainReport(null);
+    setStorageError('');
   };
 
   const handleCreateWallet = async (label) => {
@@ -238,6 +257,7 @@ export default function App() {
     });
 
     const report = await validateChain(tamperedBlocks);
+    setBlocks(tamperedBlocks);
     setChainReport({
       ...report,
       isTamperTest: true,
@@ -329,6 +349,11 @@ export default function App() {
       </nav>
 
       <main className="main-container">
+        {storageError && (
+          <div className="validation-box invalid" role="alert">
+            {storageError}
+          </div>
+        )}
         {activePage === 'transfer' && (
           <div className="top-grid">
             <WalletPanel
@@ -361,6 +386,9 @@ export default function App() {
             chainReport={chainReport}
             onVerifyChain={handleVerifyChain}
             onTestTamperBlock={handleTestTamperBlock}
+            onImportState={handleImportState}
+            onResetBlockchain={handleResetDemo}
+            appState={{ wallets, utxoPool, blocks, lastTx }}
           />
         )}
 
