@@ -71,7 +71,16 @@ export default function CryptoLabPanel({ wallets }) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+    <section className="card">
+      <div className="card-header">
+        <h2 className="card-title">
+          <ShieldCheck size={18} color="#2563eb" />
+          Phòng thí nghiệm Mật mã — Hàm băm & Chữ ký số
+        </h2>
+        <span className="badge badge-blue">SHA-256 & ECDSA</span>
+      </div>
+      <div className="card-body">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
       <div className="block-card">
         <div className="card-title" style={{ marginBottom: '10px' }}>
           <Hash size={17} color="#2563eb" />
@@ -235,5 +244,7 @@ export default function CryptoLabPanel({ wallets }) {
         )}
       </div>
     </div>
+      </div>
+    </section>
   );
 }

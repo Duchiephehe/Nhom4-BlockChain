@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Layers, RotateCcw } from 'lucide-react';
+import { Layers, RotateCcw, ArrowLeftRight, Database, Blocks, ShieldCheck } from 'lucide-react';
 import { createWallet } from './core/crypto';
 import {
   buildTransaction,
@@ -13,11 +13,14 @@ import { applyTransactionToPool } from './core/utxoPool';
 import { createBlock, validateChain } from './core/blockchain';
 import WalletPanel from './components/WalletPanel';
 import TransferPanel from './components/TransferPanel';
-import ExplorerPanel from './components/ExplorerPanel';
+import UtxoPoolPanel from './components/UtxoPoolPanel';
+import BlockchainPanel from './components/BlockchainPanel';
+import CryptoLabPanel from './components/CryptoLabPanel';
 
 const STORAGE_KEY = 'nhom4_utxo_state_v1';
 
 export default function App() {
+  const [activePage, setActivePage] = useState('transfer');
   const [wallets, setWallets] = useState([]);
   const [utxoPool, setUtxoPool] = useState({});
   const [blocks, setBlocks] = useState([]);
@@ -283,33 +286,85 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-container">
-        <div className="top-grid">
-          <WalletPanel
-            wallets={wallets}
-            utxoPool={utxoPool}
-            onCreateWallet={handleCreateWallet}
-            onImportWallet={handleImportWallet}
-          />
-          <TransferPanel
-            wallets={wallets}
-            utxoPool={utxoPool}
-            lastTx={lastTx}
-            validationReport={validationReport}
-            onSendTransaction={handleSendTransaction}
-            onTestDoubleSpend={handleTestDoubleSpend}
-            onTestTamperSignature={handleTestTamperSignature}
-          />
-        </div>
+      <nav className="top-nav">
+        <div className="top-nav-inner">
+          <button
+            type="button"
+            className={`nav-btn ${activePage === 'transfer' ? 'active' : ''}`}
+            onClick={() => setActivePage('transfer')}
+          >
+            <ArrowLeftRight size={16} />
+            Ví & Chuyển Token
+          </button>
 
-        <ExplorerPanel
-          utxoPool={utxoPool}
-          blocks={blocks}
-          wallets={wallets}
-          chainReport={chainReport}
-          onVerifyChain={handleVerifyChain}
-          onTestTamperBlock={handleTestTamperBlock}
-        />
+          <button
+            type="button"
+            className={`nav-btn ${activePage === 'pool' ? 'active' : ''}`}
+            onClick={() => setActivePage('pool')}
+          >
+            <Database size={16} />
+            UTXO Pool
+            <span className="nav-count">{Object.keys(utxoPool).length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-btn ${activePage === 'blocks' ? 'active' : ''}`}
+            onClick={() => setActivePage('blocks')}
+          >
+            <Blocks size={16} />
+            Chuỗi Block
+            <span className="nav-count">{blocks.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-btn ${activePage === 'crypto' ? 'active' : ''}`}
+            onClick={() => setActivePage('crypto')}
+          >
+            <ShieldCheck size={16} />
+            Mật mã & Hash
+          </button>
+        </div>
+      </nav>
+
+      <main className="main-container">
+        {activePage === 'transfer' && (
+          <div className="top-grid">
+            <WalletPanel
+              wallets={wallets}
+              utxoPool={utxoPool}
+              onCreateWallet={handleCreateWallet}
+              onImportWallet={handleImportWallet}
+            />
+            <TransferPanel
+              wallets={wallets}
+              utxoPool={utxoPool}
+              lastTx={lastTx}
+              validationReport={validationReport}
+              onSendTransaction={handleSendTransaction}
+              onTestDoubleSpend={handleTestDoubleSpend}
+              onTestTamperSignature={handleTestTamperSignature}
+            />
+          </div>
+        )}
+
+        {activePage === 'pool' && (
+          <UtxoPoolPanel utxoPool={utxoPool} wallets={wallets} />
+        )}
+
+        {activePage === 'blocks' && (
+          <BlockchainPanel
+            blocks={blocks}
+            utxoPool={utxoPool}
+            wallets={wallets}
+            chainReport={chainReport}
+            onVerifyChain={handleVerifyChain}
+            onTestTamperBlock={handleTestTamperBlock}
+          />
+        )}
+
+        {activePage === 'crypto' && <CryptoLabPanel wallets={wallets} />}
       </main>
     </div>
   );

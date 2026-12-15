@@ -42,8 +42,9 @@ Nhom4-BlockChain/
 │       ├── components/
 │       │   ├── WalletPanel.jsx      # Quản lý Ví, Export/Import JSON & UTXO
 │       │   ├── TransferPanel.jsx    # Tạo, ký, validate & test bảo mật Transaction
-│       │   ├── ExplorerPanel.jsx    # UTXO Pool & Chuỗi Block
-│       │   └── CryptoLabPanel.jsx   # Thử nghiệm SHA-256, Hex/Base64 & Verify chữ ký
+│       │   ├── UtxoPoolPanel.jsx    # Màn hình UTXO Pool & lọc theo ví
+│       │   ├── BlockchainPanel.jsx  # Màn hình Chuỗi Block & kiểm tra toàn vẹn
+│       │   └── CryptoLabPanel.jsx   # Màn hình thử SHA-256, Hex/Base64 & Verify chữ ký
 │       └── App.jsx
 ├── .gitignore
 └── README.md
