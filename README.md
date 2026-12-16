@@ -19,12 +19,13 @@
 
 ### Các tính năng chính
 * **Quản lý Ví & Mật mã học:** Tạo ví mới với cặp khóa **ECDSA (P-256)** và địa chỉ ví băm **SHA-256** (sử dụng Web Crypto API).
-* **Tạo & Xem trước Giao dịch (`TxIn` / `TxOut`):** Tự động chọn UTXO đầu vào (*Coin Selection*), tính toán đầu ra cho người nhận và UTXO tiền thối trả về ví gửi.
-* **Xác thực Giao dịch 6 bước (`validateTransaction`):** Kiểm tra cấu trúc, giá trị dương, không trùng Input, tồn tại trong UTXO Pool, chữ ký số hợp lệ và bảo toàn giá trị ($\sum \text{Input} \ge \sum \text{Output}$).
+* **Tạo & Xem trước Giao dịch (`TxIn` / `TxOut`):** Tự động chọn UTXO đầu vào (*Coin Selection* với 3 chiến lược: nhỏ trước, lớn trước, tối ưu) hoặc chọn thủ công, tính toán đầu ra cho người nhận và UTXO tiền thối trả về ví gửi.
+* **Xác thực Giao dịch 7 bước (`validateTransaction`):** Kiểm tra cấu trúc, giá trị dương, không trùng Input, tồn tại trong UTXO Pool, chữ ký số hợp lệ, bảo toàn giá trị ($\sum \text{Input} \ge \sum \text{Output}$) và toàn vẹn mã giao dịch (`txId`).
 * **Kiểm thử Bảo mật trực tiếp trên UI:**
   * **Thử Double-Spending:** Phát lại giao dịch cũ để kiểm chứng hệ thống từ chối khi UTXO đã bị xóa khỏi Pool.
+  * **Thử trùng Input (`TxIn`):** Tạo giao dịch đưa cùng một UTXO vào hai lần để kiểm chứng cơ chế chặn trùng lặp đầu vào.
   * **Thử giả mạo chữ ký:** Sửa đổi giá trị sau khi ký để kiểm chứng cơ chế xác minh chữ ký số ECDSA.
-* **Theo dõi UTXO Pool & Chuỗi Block:** Xem danh sách toàn bộ UTXO chưa chi tiêu và lịch sử các Block liên kết bằng mã Hash.
+* **Theo dõi UTXO Pool & Chuỗi Block:** Xem UTXO chưa chi tiêu, lịch sử UTXO đã chi tiêu, đối soát tính nhất quán giữa UTXO Pool và chuỗi Block, kiểm tra toàn vẹn chuỗi và Export/Import dữ liệu JSON.
 
 ---
 
@@ -38,14 +39,18 @@ Nhom4-BlockChain/
 │       │   ├── blockchain.js    # Cấu trúc Block, liên kết Hash (Thành viên 1)
 │       │   ├── crypto.js        # SHA-256, ECDSA, Convert định dạng (Thành viên 2)
 │       │   ├── transaction.js   # TxIn, TxOut, Validate 7 bước (Thành viên 3)
-│       │   └── utxoPool.js      # UTXO Pool, Coin Selection (Thành viên 4)
+│       │   └── utxoPool.js      # UTXO Pool, Coin Selection & Đối soát (Thành viên 4)
 │       ├── components/
 │       │   ├── WalletPanel.jsx      # Quản lý Ví, Export/Import JSON & UTXO
 │       │   ├── TransferPanel.jsx    # Tạo, ký, validate & test bảo mật Transaction
-│       │   ├── UtxoPoolPanel.jsx    # Màn hình UTXO Pool & lọc theo ví
-│       │   ├── BlockchainPanel.jsx  # Màn hình Chuỗi Block & kiểm tra toàn vẹn
+│       │   ├── UtxoPoolPanel.jsx    # Màn hình UTXO Pool (chưa tiêu/đã tiêu) & Đối soát
+│       │   ├── BlockchainPanel.jsx  # Màn hình Chuỗi Block, Export/Import & kiểm tra toàn vẹn
 │       │   └── CryptoLabPanel.jsx   # Màn hình thử SHA-256, Hex/Base64 & Verify chữ ký
+│       ├── utils/
+│       │   └── storage.js           # Lưu trữ localStorage & kiểm tra JSON (Thành viên 1)
 │       └── App.jsx
+├── docs/
+│   └── Báo cáo BlockChain.docx  # Báo cáo bài tập lớn Nhóm 4
 ├── .gitignore
 └── README.md
 ```
@@ -73,9 +78,10 @@ Mở terminal tại thư mục gốc của repository và chạy lần lượt:
    ```
 4. Mở trình duyệt tại địa chỉ hiển thị trên terminal (mặc định: `http://localhost:5173`).
 
-### Kiểm tra Build & Lint (trong `utxo-app/`)
+### Kiểm tra Test, Build & Lint (trong `utxo-app/`)
 ```bash
 cd utxo-app
-npm run build
+npm test
 npm run lint
+npm run build
 ```
