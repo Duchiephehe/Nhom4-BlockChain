@@ -9,7 +9,7 @@ import {
   signTransaction,
   validateTransaction,
 } from './core/transaction';
-import { applyTransactionToPool } from './core/utxoPool';
+import { applyTransactionToPool, verifyUtxoPoolConsistency } from './core/utxoPool';
 import { createBlock, validateChain } from './core/blockchain';
 import WalletPanel from './components/WalletPanel';
 import TransferPanel from './components/TransferPanel';
@@ -135,6 +135,12 @@ export default function App() {
         'File JSON không hợp lệ: Dữ liệu Block hoặc Hash đã bị chỉnh sửa!'
       );
     }
+    const poolCheck = verifyUtxoPoolConsistency(importedData.utxoPool, importedData.blocks);
+    if (!poolCheck.consistent) {
+      throw new Error(
+        'File JSON không hợp lệ: Dữ liệu UTXO Pool không khớp với lịch sử các Block!'
+      );
+    }
 
     setWallets(importedData.wallets);
     setUtxoPool(importedData.utxoPool);
@@ -196,6 +202,28 @@ export default function App() {
     setValidationReport({
       ...result,
       title: 'Phát hiện tấn công Double-spending!',
+    });
+  };
+
+  const handleTestDuplicateInput = async ({ sender, receiver, amount, selection }) => {
+    if (!selection?.selected?.length) return;
+    const targetUtxo = selection.selected[0];
+    const dupInput = createTxIn({
+      txId: targetUtxo.txId,
+      outputIndex: targetUtxo.outputIndex,
+      publicKey: sender.publicKeyHex,
+    });
+
+    const rawTx = buildTransaction({
+      inputs: [dupInput, { ...dupInput }],
+      outputs: [createTxOut({ address: receiver.address, amount })],
+    });
+    const signedTx = await signTransaction(rawTx, sender.privateKeyJwk);
+    const result = await validateTransaction(signedTx, utxoPool);
+
+    setValidationReport({
+      ...result,
+      title: 'Phát hiện Double-spending (Trùng lặp TxIn trong 1 giao dịch)!',
     });
   };
 
@@ -369,13 +397,14 @@ export default function App() {
               validationReport={validationReport}
               onSendTransaction={handleSendTransaction}
               onTestDoubleSpend={handleTestDoubleSpend}
+              onTestDuplicateInput={handleTestDuplicateInput}
               onTestTamperSignature={handleTestTamperSignature}
             />
           </div>
         )}
 
         {activePage === 'pool' && (
-          <UtxoPoolPanel utxoPool={utxoPool} wallets={wallets} />
+          <UtxoPoolPanel utxoPool={utxoPool} blocks={blocks} wallets={wallets} />
         )}
 
         {activePage === 'blocks' && (

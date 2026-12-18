@@ -11,7 +11,12 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import { getWalletUTXOs, getWalletBalance, selectCoins } from '../core/utxoPool';
+import {
+  getWalletUTXOs,
+  getWalletBalance,
+  roundTokenAmount,
+  selectCoins,
+} from '../core/utxoPool';
 import { buildManualSelection } from '../core/transaction';
 
 export default function TransferPanel({
@@ -21,6 +26,7 @@ export default function TransferPanel({
   validationReport,
   onSendTransaction,
   onTestDoubleSpend,
+  onTestDuplicateInput,
   onTestTamperSignature,
 }) {
   const [senderId, setSenderId] = useState(wallets[0]?.id || '');
@@ -215,6 +221,7 @@ export default function TransferPanel({
                 >
                   <option value="smallest">Ưu tiên UTXO nhỏ trước</option>
                   <option value="largest">Ưu tiên UTXO lớn trước</option>
+                  <option value="optimal">Tối ưu (Ít tiền thối &amp; ít input nhất)</option>
                 </select>
               </div>
             )}
@@ -274,9 +281,11 @@ export default function TransferPanel({
             ) : !coinSelection ? (
               <div style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
                 {selectionMode === 'manual'
-                  ? `Các UTXO bạn chọn chưa đủ ${numericAmount} Token (hiện chọn ${senderUtxos
-                      .filter((u) => manualKeys.includes(u.key))
-                      .reduce((s, u) => s + u.amount, 0)} Token).`
+                  ? `Các UTXO bạn chọn chưa đủ ${numericAmount} Token (hiện chọn ${roundTokenAmount(
+                      senderUtxos
+                        .filter((u) => manualKeys.includes(u.key))
+                        .reduce((s, u) => s + u.amount, 0)
+                    )} Token).`
                   : `Không đủ UTXO! Tổng số dư (${senderBalance}) nhỏ hơn số muốn chuyển (${numericAmount}).`}
               </div>
             ) : (
@@ -339,6 +348,24 @@ export default function TransferPanel({
             >
               <ShieldAlert size={15} />
               Thử Double-Spending
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-danger-outline"
+              disabled={!canSubmit || !onTestDuplicateInput}
+              onClick={() =>
+                onTestDuplicateInput({
+                  sender,
+                  receiver,
+                  amount: numericAmount,
+                  selection: coinSelection,
+                })
+              }
+              title="Tạo giao dịch dùng trùng 1 UTXO hai lần trong TxIn để kiểm tra bước 3"
+            >
+              <ShieldAlert size={15} />
+              Thử trùng Input (TxIn)
             </button>
 
             <button
